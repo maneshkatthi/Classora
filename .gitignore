@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.board-test/
+.release-test/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+supabase/.temp/
+supabase/.branches/

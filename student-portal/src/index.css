@@ -1,0 +1,172 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-text-primary);
+    background-color: var(--color-bg-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    line-height: 1.5;
+  }
+
+  h1, h2, .font-editorial {
+    font-family: var(--font-serif);
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono-code {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Quiet ambient blue-grey + lavender backdrop with subtle dot texture */
+.ambient-canvas {
+  background-color: #F4F6FA;
+  background-image:
+    radial-gradient(at 12% 8%, rgba(214, 228, 255, 0.55) 0px, transparent 48%),
+    radial-gradient(at 88% 12%, rgba(230, 224, 255, 0.5) 0px, transparent 46%),
+    radial-gradient(rgba(29, 29, 31, 0.055) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 22px 22px;
+}
+
+/* Main soft-glass workspace container */
+.workspace-surface {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(249, 250, 254, 0.9) 100%
+  );
+  border: 1px solid rgba(214, 219, 229, 0.85);
+  box-shadow: 0 10px 34px rgba(20, 28, 46, 0.05), 0 1px 3px rgba(20, 28, 46, 0.03);
+}
+
+/* Restrained nav surface */
+.nav-surface {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(214, 219, 229, 0.9);
+  box-shadow: 0 4px 18px rgba(20, 28, 46, 0.05);
+}
+
+/* Motion utilities — transform & opacity only, zero layout thrashing */
+@keyframes classora-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes classora-identity-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes classora-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes classora-backdrop-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes classora-skeleton-pulse {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.motion-page-enter {
+  animation: classora-page-enter var(--duration-large) var(--ease-apple) both;
+}
+
+.motion-identity-enter {
+  animation: classora-identity-enter var(--duration-standard) var(--ease-apple) both;
+}
+
+.motion-panel-enter {
+  animation: classora-panel-enter var(--duration-standard) var(--ease-apple) both;
+  transform-origin: top right;
+}
+
+.motion-backdrop-enter {
+  animation: classora-backdrop-enter var(--duration-standard) var(--ease-subtle) both;
+}
+
+.motion-skeleton {
+  animation: classora-skeleton-pulse 1.6s var(--ease-subtle) infinite;
+}
+
+.motion-card {
+  transition:
+    border-color var(--duration-fast) var(--ease-apple),
+    background-color var(--duration-fast) var(--ease-apple),
+    box-shadow var(--duration-standard) var(--ease-apple),
+    transform var(--duration-fast) var(--ease-apple);
+}
+
+.motion-card:hover {
+  box-shadow: 0 4px 16px rgba(20, 28, 46, 0.05);
+}
+
+.motion-card-interactive:hover {
+  transform: translateY(-1px);
+}
+
+.motion-card-interactive:active {
+  transform: scale(0.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .motion-card-interactive:hover,
+  .motion-card-interactive:active {
+    transform: none !important;
+  }
+}
