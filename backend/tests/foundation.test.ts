@@ -48,6 +48,7 @@ test('disposable PostgreSQL and loopback HTTP',async t=>{
   await db.exec(await readFile(new URL('../../supabase/migrations/202612270001_foundation.sql',import.meta.url),'utf8'))
   await db.exec(await readFile(new URL('../../supabase/migrations/202612270002_classroom.sql',import.meta.url),'utf8'))
   await db.exec(await readFile(new URL('../../supabase/migrations/202612270003_management.sql',import.meta.url),'utf8'))
+  await db.exec(await readFile(new URL('../../supabase/migrations/202701010004_upload_grants.sql',import.meta.url),'utf8'))
   const scalar=async(sql:string)=>Object.values((await db.query<Record<string,unknown>>(sql)).rows[0])[0]
   await t.test('private bucket and server-only RPC',async()=>{
     assert.equal(await scalar("select public from storage.buckets where id='classora-private'"),false)

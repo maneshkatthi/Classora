@@ -10,10 +10,7 @@ import {app} from '../src/app.ts'
 import {supabase} from '../src/auth.ts'
 import {services} from '../src/classroom.ts'
 
-const exec=promisify(execFile)
-const dir=process.env.CLASSORA_WSL_DIR
-if(dir) assert.match(dir,/^\/tmp\/classora\.[a-zA-Z0-9]+$/)
-const run=(cmd,args)=>dir?exec('wsl.exe',['-d','Ubuntu','-u','root','--cd',dir+'/work','--exec','env','PATH='+dir+'/docker:/usr/bin:/bin','DOCKER_HOST=unix://'+dir+'/test.sock',dir+'/'+(cmd==='docker'?'docker/docker':'supabase'),...args]):exec(cmd,args)
+const run=promisify(execFile)
 const url='http://127.0.0.1:54321'
 const db='supabase_db_classora-local'
 async function sql(statement){
@@ -21,19 +18,28 @@ async function sql(statement){
   return result.stdout.trim()
 }
 
-test('disposable Supabase only',async t=>{
+test('disposable Supabase only',{timeout:150000},async t=>{
   assert.equal(process.env.CLASSORA_DISPOSABLE,'yes')
-  if(!dir) assert.match(process.env.DOCKER_HOST||'',/^unix:\/\//)
+  assert.ok(!process.env.DOCKER_CONTEXT)
+  assert.match(process.env.DOCKER_HOST||'',/^unix:\/\//)
   assert.equal(await sql('select count(*) from auth.users'),'0')
   assert.equal(await sql('select count(*) from storage.objects'),'0')
-  assert.equal(await sql('select count(*) from supabase_migrations.schema_migrations'),'3')
+  assert.equal(await sql('select count(*) from supabase_migrations.schema_migrations'),'4')
   const env=JSON.parse((await run('supabase',['status','-o','json'])).stdout)
   assert.equal(env.API_URL,url)
   const key=env.ANON_KEY,secret=env.SERVICE_ROLE_KEY
   assert.ok(key&&secret)
-  const config={url,key,secret}
+  const config={url,key:env.PUBLISHABLE_KEY,secret:env.SECRET_KEY}
+  assert.ok(config.key&&config.secret)
   const storage=services(config)
-  const server=app(supabase(config),storage).listen(0,'127.0.0.1')
+  let providerExpiry
+  const observedAuth=supabase(config,async(input,init)=>{
+    const response=await fetch(input,init)
+    if(String(input).includes('/auth/v1/token?grant_type=password') && response.ok)
+      providerExpiry=(await response.clone().json()).expires_at
+    return response
+  })
+  const server=app(observedAuth,storage).listen(0,'127.0.0.1')
   await once(server,'listening')
   t.after(()=>server.close())
   const base='http://127.0.0.1:'+server.address().port+'/api/v1'
@@ -62,10 +68,15 @@ test('disposable Supabase only',async t=>{
     await portalFlow(t,app(supabase(config),services(config)),c.id,{admin:a.credentials,cr:c.credentials})
   })
   const admin=await login(a)
+  assert.ok(Number.isSafeInteger(providerExpiry))
+  assert.equal(await sql(`select expires_at>touched and expires_at=least(to_timestamp(${providerExpiry}),touched+interval '1 hour')
+    from classora.sessions where account_id='${a.id}'`),'t')
   await api('/admin/crs',admin,{id:c.id})
   let cr=await login(c)
   await t.test('Auth, exposed schemas, RPC and role separation',async()=>{
     await login(u,401)
+    const columns=await sql("select count(*) from information_schema.table_privileges where table_schema='classora' and grantee in ('anon','authenticated','PUBLIC')")
+    assert.equal(columns,'0')
     await api('/management/students',admin,undefined,403)
     await api('/admin/users?purpose=assign-cr',cr,undefined,403)
     const grant=await request('/auth/v1/token?grant_type=password','POST',u.credentials,provider(key))
@@ -79,7 +90,6 @@ test('disposable Supabase only',async t=>{
     assert.deepEqual((await sql("select role from classora.management_users order by role")).split('\n'),['ADMIN','CR'])
   })
   await t.test('session deadlines, rotation, expiry, ban, logout and revocation',async()=>{
-    assert.equal(await sql("select bool_and(expires_at-now() between interval '59 minutes' and interval '1 hour') from classora.sessions where account_id='"+a.id+"'"),'t')
     const next=(await api('/auth/refresh',cr,{})).access_token
     await api('/auth/me',cr,undefined,401)
     cr=next
@@ -128,6 +138,9 @@ test('disposable Supabase only',async t=>{
     const undo='/management/seminar-changes/'+change.change_id+'/undo'
     await api(undo,cr,{})
     await api(undo,peer,{},409)
+    await api(roster+'/'+uid,cr,{roll_number:'NEW01'},200,'PATCH')
+    assert.equal((await api('/public/students')).students.find(row=>row.id===uid).roll_number,'NEW01')
+    await api(roster+'/'+uid,peer,{roll_number:'001'},200,'PATCH')
     await api(roster+'/'+uid,cr,{is_active:false},200,'PATCH')
     await api(dashboard,null,undefined,409)
     await api(roster+'/'+uid,peer,{is_active:true},200,'PATCH')
@@ -135,7 +148,7 @@ test('disposable Supabase only',async t=>{
   const upload='/uploads/sessions'
   const chunk=6*1024*1024
   const pdf=Buffer.concat([Buffer.from('%PDF-1.7\n'),Buffer.alloc(chunk,32),Buffer.from('\n%%EOF')])
-  const reserve=(expected_version_id=null,bytes=pdf)=>api(upload,null,{purpose:'PRESENTATION',student_id:uid,subject_id:sid,roll_number:'001',original_filename:'demo.pdf',expected_size_bytes:bytes.length,expected_version_id})
+  const reserve=(expected_version_id=null,bytes=pdf,key=randomUUID())=>api(upload,null,{purpose:'PRESENTATION',student_id:uid,subject_id:sid,roll_number:'001',original_filename:'demo.pdf',expected_size_bytes:bytes.length,expected_version_id},200,'POST',{'Idempotency-Key':key})
   const finish=async(f,status=200)=>api(upload+'/'+f.upload_session_id+'/complete',null,{},status,'POST',{'X-Upload-Session-Secret':f.session_secret})
   async function transfer({tus},bytes,wrong=false){
     assert.equal(tus.endpoint,url+'/storage/v1/upload/resumable/sign')
@@ -155,6 +168,11 @@ test('disposable Supabase only',async t=>{
       assert.equal(out.status,204,'TUS patch '+out.status)
     }
   }
+  await t.test('closed upload reservation after simulated expiry',async()=>{
+    const expired=await reserve()
+    await sql("update classora.files set expires_at=now()-interval '1 second' where id='"+expired.upload_session_id+"'")
+    await finish(expired,409)
+  })
   await t.test('private allocation, publication and stale revision',async()=>{
     const path='/management/subjects/'+sid+'/topic-allocations'
     const pub='/public/subjects/'+sid+'/topic-allocation'
@@ -169,16 +187,31 @@ test('disposable Supabase only',async t=>{
     await api(publish,cr,{expected_published_version_id:null})
     assert.equal((await api(pub)).version_id,version_id)
   })
-  await t.test('private TUS, resume, signing, replacements, delayed cleanup',async()=>{
-    const f=await reserve()
+  await t.test('private TUS, resume, signing, replacements, delayed cleanup',async t=>{
+    const key=randomUUID()
+    const [f,parallel]=await Promise.all([reserve(null,pdf,key),reserve(null,pdf,key)])
+    assert.ok(f.tus.token===parallel.tus.token)
+    const grantCount=()=>sql("select count(*) from classora.upload_grants where file_id='"+f.upload_session_id+"'")
+    assert.equal(await grantCount(),'1')
+    await sql("update classora.files set expires_at=now()+interval '1 minute' where id='"+f.upload_session_id+"'")
+    const delayed=await reserve(null,pdf,key)
+    assert.ok(delayed.tus.token===f.tus.token)
     await transfer(f,pdf,true)
     await finish(f,409)
     await transfer(f,pdf)
     const version=(await finish(f)).version_id
+    assert.equal(await grantCount(),'0')
+    const duplicate=await fetch(url+'/storage/v1/object/upload/sign/classora-private/'+f.tus.object_key+'?token='+encodeURIComponent(f.tus.token),{method:'PUT',headers:{'Content-Type':'application/pdf','x-upsert':'false'},body:Buffer.from('duplicate'),redirect:'error'})
+    assert.ok([400,403,409].includes(duplicate.status),'duplicate upload '+duplicate.status)
     assert.equal((await finish(f)).version_id,version)
     const grant=await request('/auth/v1/token?grant_type=password','POST',u.credentials,provider(key))
     for(const token of [key,grant.access_token]){
-      assert.deepEqual(await request('/storage/v1/object/list/classora-private','POST',{prefix:''},provider(token)),[])
+      const listing=await request('/storage/v1/object/list/classora-private','POST',{prefix:''},provider(token),[200,400,403])
+      if(Array.isArray(listing))assert.deepEqual(listing,[])
+      else {
+        assert.equal(listing.code,'AccessDenied')
+        assert.ok(!JSON.stringify(listing).includes(f.tus.object_key))
+      }
       const read=await fetch(url+'/storage/v1/object/authenticated/classora-private/'+f.tus.object_key,{headers:provider(token)})
       assert.ok([400,401,403,404].includes(read.status))
     }
@@ -224,11 +257,13 @@ test('disposable Supabase only',async t=>{
     const restored=await Promise.all([restore(cr),restore(peer)])
     assert.equal(restored.filter(Boolean).length,1)
     const late=await reserve(version,tiny)
-    const cancel=await reserve(version,tiny)
+    await assert.rejects(reserve(version,tiny),/429 TOO_MANY_REQUESTS/)
+    const cancel=bad
     await api(upload+'/'+cancel.upload_session_id+'/cancel',null,{},200,'POST',{'X-Upload-Session-Secret':cancel.session_secret})
     await finish(cancel,409)
     const unrelated=randomUUID()
-    await transfer({tus:await storage.upload({id:unrelated})},tiny)
+    const other=await request('/storage/v1/object/upload/sign/classora-private/'+unrelated,'POST',{},provider())
+    await transfer({tus:{...f.tus,object_key:unrelated,token:new URL(other.url,url).searchParams.get('token')}},tiny)
     const path='/admin/subjects/'+sid
     const check=await api(path+'/deletion-check',admin)
     await api(path,admin,{snapshot:'stale'},409,'DELETE')
@@ -250,6 +285,22 @@ test('disposable Supabase only',async t=>{
     await api('/admin/admins/'+temp.id,admin,{},200,'DELETE')
     assert.equal(await sql("select count(*) from auth.users where id='"+temp.id+"'"),'0')
     await api('/admin/admins/'+a.id,admin,{},409,'DELETE')
+  })
+  await t.test('successful self-removal and racing last Admin API calls',async()=>{
+    const add=async()=>{
+      const member=await create()
+      await sql("insert into classora.management_users(id,role,display_name) values('"+member.id+"','ADMIN','Self')")
+      return {id:member.id,token:(await supabase(config).login(member.credentials.email,member.credentials.password)).access_token}
+    }
+    const remove=member=>api('/admin/admins/'+member.id,member.token,{},200,'DELETE')
+    const first=await add()
+    await remove(first)
+    await api('/auth/me',first.token,undefined,401)
+    const other=await add()
+    const results=await Promise.allSettled([remove(other),remove({id:a.id,token:admin})])
+    assert.equal(results.filter(x=>x.status==='fulfilled').length,1)
+    assert.match(results.find(x=>x.status==='rejected').reason.message,/409 LAST_ADMIN/)
+    assert.equal(await sql("select count(*) from classora.management_users where role='ADMIN' and is_active"),'1')
   })
   for(const op of ['delete from classora.management_users','delete from auth.users','update classora.management_users set is_active=false',"update classora.management_users set role='CR'"]){
     await t.test('independent connections '+op,async()=>{

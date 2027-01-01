@@ -86,8 +86,15 @@ export function services(cfg:ReturnType<typeof config>,send:typeof fetch=fetch){
       } catch { nextSweep=Date.now()+30000 }
     },
     async upload(file:Row){
-      const signed=await request(base+'/upload/sign/'+path(file.id),{})
-      const token=new URL(signed.url,cfg.url).searchParams.get('token')
+      if(!('upload_token' in file)||!file.secret_hash) throw new Error('Upload migration required')
+      let token=file.upload_token
+      if(!token){
+        const signed=await request(base+'/upload/sign/'+path(file.id),{})
+        token=new URL(signed.url,cfg.url).searchParams.get('token')
+        if(!token) throw new Error('Missing upload capability')
+        const saved=await query('save_upload_grant',{id:file.id,secret_hash:file.secret_hash,token})
+        token=saved.token
+      }
       if(!token) throw new Error('Missing upload capability')
       return {endpoint:cfg.url+'/storage/v1/upload/resumable/sign',bucket,object_key:file.id,token,upsert:false,expires_at:file.expires_at}
     },

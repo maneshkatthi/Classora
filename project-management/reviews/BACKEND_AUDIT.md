@@ -121,7 +121,7 @@
 
 ## 4. Backend Test Results (Exact Counts)
 
-Command run (`2026-12-07`, against test DB `db.dkzhroydzrgibuinxprt.supabase.co`):
+Command run (`2026-12-07`, against test DB `<redacted-database-host>`):
 ```powershell
 Set-Location backend; node --test --test-concurrency=1 tests/*.test.js
 ```

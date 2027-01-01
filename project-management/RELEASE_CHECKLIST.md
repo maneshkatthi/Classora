@@ -1,5 +1,7 @@
 # Classora — Release Readiness Checklist
 
+> [Classroom browser follow-up](../docs/CLASSROOM_BROWSER.md) brings the total to 13 of 23 checks completed. 10 remain open. Release remains on hold.
+
 > **Current release gate: HOLD.** [Phase 5 evidence](../docs/PHASE_5.md) and the [23 real integration checks](../docs/SUPABASE_CHECKLIST.md) supersede older readiness ratings below. No hosted deployment or live database change has been approved.
 
 > **Admin scope override** — [Four-card requirements](../docs/FEATURES.md#admin), [API restrictions](../docs/API_PLAN.md#admin-boundaries) and [implementation and acceptance plan](../docs/ROADMAP.md#admin-implementation-plan) supersede all conflicting Admin instructions below. Broader Admin features, APIs and release checks are historical only. No additional Admin feature is authorized.

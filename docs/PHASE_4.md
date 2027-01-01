@@ -1,5 +1,7 @@
 # Phase 4 — Smart board and offline support
 
+[Teachmint classroom acceptance plan](TEACHMINT_ACCEPTANCE.md) and [results sheet](TEACHMINT_RESULTS.csv) are ready for the physical rehearsal. No classroom results recorded yet.
+
 ## Classroom use
 
 1. In the student portal, open Class Presentations on the device that will present. Use a production build over HTTPS or localhost. A Vite development server supports online work only.

@@ -100,7 +100,7 @@ export async function boardFlow(t,api,replace){
     await page.getByRole('tab',{name:'Test',exact:true}).click()
   }
   const prepare=async()=>{
-    await page.getByLabel('Prepare 001').waitFor()
+    await button('Prepare subject').waitFor()
     await button('Prepare subject').click()
     await page.getByText('Ready',{exact:true}).first().waitFor()
   }
@@ -114,7 +114,8 @@ export async function boardFlow(t,api,replace){
   await page.locator('canvas[aria-label="Slide 1 of 2"]').waitFor()
   await ctx.setOffline(false)
   await open()
-  await prepare()
+  await page.getByText('Ready',{exact:true}).waitFor()
+  assert.ok(await button('Prepare subject').isDisabled())
   assert.equal(reads,1)
   await replace()
   await open()

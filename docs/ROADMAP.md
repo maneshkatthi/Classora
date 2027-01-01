@@ -1,5 +1,11 @@
 # Delivery roadmap
 
+[Deployment guide](DEPLOY.md) · [Upload grant regression](DURATION_TESTS.md)
+
+[Teachmint classroom acceptance plan](TEACHMINT_ACCEPTANCE.md) and [results sheet](TEACHMINT_RESULTS.csv) are ready for the physical rehearsal. No classroom results recorded yet.
+
+> [Classroom browser follow-up](CLASSROOM_BROWSER.md) brings the total to 13 of 23 checks completed. 10 remain open. Release remains on hold.
+
 ## 0. Audit first
 
 Open the folder containing the frontend. Follow AGENTS.md. Deliver the screen-to-API map, confirmed stack, missing features, proposed data relationships and implementation sequence. Do not edit the frontend in this step.

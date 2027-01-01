@@ -1,5 +1,7 @@
 # Phase 5 — Deployment readiness review
 
+> [Classroom browser follow-up](CLASSROOM_BROWSER.md) brings the total to 13 of 23 checks completed. 10 remain open. Release remains on hold.
+
 **2026-12-28 · Hold public release.** Local readiness checks passed. No hosting project was created, no provider credentials were used, no deployment was made and no live database was accessed. The next suitable environment is a disposable local Supabase stack. Hosted testing and any live changes require separate owner approval.
 
 ## Release evidence
@@ -58,7 +60,7 @@ The old Vercel configurations routed API requests to index.html. Both portals no
 | Backend environment | SUPABASE_URL is the project HTTPS origin without path. SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY are distinct and server-side. Do not place the secret in either Vite project. Only example files were present. |
 | Each Vercel portal | Separate root student-portal or management-portal. Build npm run build, output dist. CLASSORA_API_ORIGIN must be the exact approved https://<service>.onrender.com origin without trailing slash or path. Leave VITE_API_BASE_URL unset or /api/v1. Preview builds must never point at a live writable backend without approval. |
 | Origin policy | The browser calls its own origin. Express does not provide a general cross-origin API. The rewrite is routing, not authorization. Check both actual portal origins against Storage CORS for signed reads and TUS POST, PATCH, HEAD, OPTIONS, Location and offset headers. Avoid trusting unverified forwarding headers. |
-| Supabase | Use an isolated project with signups disabled, only the required public API schema exposed and private Storage. Verify grant defaults, Auth redirect/site settings and migration order 001 to 003. The local config has localhost URLs. Never copy local credentials or use them in production. |
+| Supabase | Use an isolated project with signups disabled, only the required public API schema exposed and private Storage. Verify grant defaults, Auth redirect/site settings and migration order 001 through 004 per [deployment guide](DEPLOY.md). The local config has localhost URLs. Never copy local credentials or use them in production. |
 
 The compile-time bundle scan checked HTML and JS/CSS for backend secret markers and local service URLs. It is a limited regression check. The env validation does not prove the keys are valid. Browser origins, the backend hostname and actual provider accounts have not been provisioned or approved here.
 

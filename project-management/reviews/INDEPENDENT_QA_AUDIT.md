@@ -65,7 +65,7 @@ There are also important unresolved release gates: remote database TLS verificat
 
 ### 2.3 How historical test evidence was used
 
-`BACKEND_AUDIT.md` records a 2026-12-07 run of `node --test --test-concurrency=1 tests/*.test.js` against `db.dkzhroydzrgibuinxprt.supabase.co`: 43 tests, 34 passed, 9 cancelled, 0 failed at test level. The two reset suites were cancelled in `before()` with `403 ACCOUNT_DISABLED`.
+`BACKEND_AUDIT.md` records a 2026-12-07 run of `node --test --test-concurrency=1 tests/*.test.js` against `<redacted-database-host>`: 43 tests, 34 passed, 9 cancelled, 0 failed at test level. The two reset suites were cancelled in `before()` with `403 ACCOUNT_DISABLED`.
 
 That result does not prove the reset execution tests are safe or correct:
 
@@ -887,7 +887,7 @@ Until P0-01 through P0-04 and the P1 release gates are resolved or explicitly ac
 ```powershell
 # Safe validation-only suite with a dummy non-network environment
 $env:NODE_ENV='test'
-$env:DATABASE_URL='postgresql://test:test@localhost:5432/classora_test'
+$env:DATABASE_URL='postgresql://<test-user>:<test-password>@localhost:5432/classora_test'
 $env:SUPABASE_URL='https://example.supabase.co'
 $env:SUPABASE_SERVICE_ROLE_KEY='test-service-role-key'
 node --test tests/student_portal_routes.test.js

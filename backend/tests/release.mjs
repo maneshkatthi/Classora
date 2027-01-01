@@ -1,3 +1,4 @@
+import {localGateway} from './local-gateway.mjs'
 import {portalFlow} from './portal-flow.mjs'
 // Opt-in local release suite. Requires built portals, Chrome and the three local npm installs.
 // This harness never reads a Supabase URL or keys from the environment.
@@ -5,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { PGlite } from '@electric-sql/pglite'
+
 import { app } from '../src/app.ts'
 import { supabase } from '../src/auth.ts'
 import { services } from '../src/classroom.ts'
@@ -41,10 +42,16 @@ test('signed read lifetime, upload settings, verification size ceiling and bound
       return Response.json({signedURL:'/object/sign/classora-private/'+file.id+'?token=test'})
     }
     if(url.includes('/upload/sign/'))return Response.json({url:'/upload?token=limited'})
+    if(url.endsWith('/rpc/classora_classroom')){
+      assert.equal(JSON.parse(init.body).op,'save_upload_grant')
+      return Response.json({token:'first'})
+    }
     return new Response(buffer,{headers:{'Content-Length':String(buffer.length)}})
   })
   assert.match(await storage.sign(file.id),/token=test/)
-  const grant=await storage.upload(file)
+  await assert.rejects(storage.upload(file),/migration required/)
+  const grant=await storage.upload({...file,secret_hash:'fixture',upload_token:null})
+  assert.equal(grant.token,'first')
   assert.ok(grant.endpoint.endsWith('/storage/v1/upload/resumable/sign'))
   assert.equal(grant.upsert,false)
   assert.equal(grant.object_key,file.id)
@@ -75,39 +82,7 @@ test('Vercel config fails closed and puts API forwarding before SPA navigation',
 })
 
 test('local portal integration with Express, temporary PostgreSQL and simulated Auth',async t=>{
-  const db=new PGlite()
-  t.after(()=>db.close())
-  await db.exec(`
-    create role anon; create role authenticated; create role service_role bypassrls;
-    create schema auth; create schema storage;
-    create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz default now(),
-      banned_until timestamptz, deleted_at timestamptz);
-    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint);
-  `)
-  const migrations=new URL('supabase/migrations/',root)
-  for(const file of (await readdir(migrations)).filter(f=>f.endsWith('.sql')).sort()){
-    await db.exec(await readFile(new URL(file,migrations),'utf8'))
-  }
-  const admin=randomUUID(),cr=randomUUID()
-  await db.query("insert into auth.users(id,email) values ($1,'admin@example.test'),($2,'cr@example.test')",[admin,cr])
-  await db.query("select classora.bootstrap_admin($1,'Test Admin')",[admin])
-  await db.exec("insert into classora.students(roll_number) values ('EC105'),('EC205'),('EC050'); insert into classora.subjects(name) values('DLD')")
-  const provider=async(url,init)=>{
-    const b=JSON.parse(init.body)
-    if(url.endsWith('grant_type=password')){
-      const id=b.email==='admin@example.test'?admin:cr
-      return Response.json({user:{id},access_token:'stub',expires_at:Math.floor(Date.now()/1000)+3600})
-    }
-    const auth=url.endsWith('/classora_session')
-    assert.ok(auth||url.endsWith('/classora_classroom'))
-    return db.transaction(async tx=>{
-      await tx.exec('set local role service_role')
-      const {rows}=auth?
-        await tx.query('select public.classora_session($1,$2,$3,$4,$5) as result',[b.op,b.fingerprint,b.account??null,b.deadline??null,b.replacement??null]):
-        await tx.query('select public.classora_classroom($1,$2) as result',[b.op,b.p])
-      return Response.json(rows[0].result)
-    })
-  }
+  const {db,provider,cr}=await localGateway(t)
   const cfg={url:'http://127.0.0.1:1',key:'local-only',secret:'test-only'}
   const api=app(supabase(cfg,provider),services(cfg,provider))
   await portalFlow(t,api,cr,{admin:{email:'admin@example.test',password:'disposable-test'},cr:{email:'cr@example.test',password:'disposable-test'}})
