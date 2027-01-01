@@ -15,7 +15,7 @@ node verify-release.mjs
 
 For the two extra file tests, [prepare the synthetic fixtures](CLASSROOM_BROWSER.md) and run `node verify-release.mjs --files`. The command checks types, builds both portals and runs local tests. The [isolated provider tests](ISOLATED_SUPABASE.md) and [timed tests](DURATION_TESTS.md) require separate disposable infrastructure.
 
-Review the release commit for all four migrations, both vercel.ts files, backend changes and all three lockfiles. Exclude secrets, classroom data, build outputs and logs. Keep auto-deploy off until release approval.
+Review the release commit for all four migrations, both vercel.json files and check-origin.mjs guards, backend changes and all three lockfiles. Exclude secrets, classroom data, build outputs and logs. Keep auto-deploy off until release approval.
 
 ## 2. Prepare a fresh Supabase project
 
@@ -46,7 +46,7 @@ For an existing database, back up both database and private objects and rehearse
 
 Use Node 24.x on all three. On Render alone set SUPABASE_URL to the HTTPS project origin and set SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY from that same project. Use the provided PORT. Check GET /api/v1/health for process liveness. A successful login is still needed to verify Auth and SQL.
 
-On both Vercel projects set CLASSORA_API_ORIGIN to the exact Render origin such as `https://classora-example.onrender.com` without a trailing slash. Leave VITE_API_BASE_URL unset. Preserve the checked-in rewrites. Keep previews isolated from writable production services. Never put Supabase secrets into a frontend build.
+On both Vercel projects set CLASSORA_API_ORIGIN to `https://classora-api.onrender.com` in Production only. Leave VITE_API_BASE_URL unset. Keep the vercel.json build command and automatic Vercel system environment variables enabled. The guard checks the literal rewrite destination and rejects preview builds. If the host changes, update both rewrites and the production variables together. Never put Supabase secrets into a frontend build.
 
 ### Uptime monitoring
 

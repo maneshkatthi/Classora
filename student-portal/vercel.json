@@ -1,0 +1,8 @@
+{
+  "buildCommand": "node check-origin.mjs && npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/api/v1/:path*", "destination": "https://classora-api.onrender.com/api/v1/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

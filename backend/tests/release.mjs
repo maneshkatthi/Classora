@@ -63,19 +63,25 @@ test('signed read lifetime, upload settings, verification size ceiling and bound
 
 test('Vercel config fails closed and puts API forwarding before SPA navigation',async()=>{
   for(const name of portals){
-    const path=new URL(name+'/vercel.ts',root)
+    const path=new URL(name+'/check-origin.mjs',root)
+    process.env.VERCEL_ENV='production'
     process.env.VITE_API_BASE_URL=''
     for(const bad of ['', 'http://example.onrender.com', 'https://example.onrender.com/path','https://example.onrender.com.invalid']){
       process.env.CLASSORA_API_ORIGIN=bad
       await assert.rejects(import(path.href+'?'+randomUUID()),/CLASSORA_API_ORIGIN/)
     }
-    process.env.CLASSORA_API_ORIGIN='https://test-only.onrender.com'
+    process.env.CLASSORA_API_ORIGIN='https://classora-api.onrender.com'
+    process.env.VERCEL_ENV='preview'
+    await assert.rejects(import(path.href+'?preview'),/CLASSORA_API_ORIGIN/)
+    process.env.VERCEL_ENV='production'
     process.env.VITE_API_BASE_URL='https://example.invalid'
     await assert.rejects(import(path.href+'?bad-base'),/same-origin/)
     process.env.VITE_API_BASE_URL=''
-    const {config}=await import(path)
+    await import(path)
+    const config=JSON.parse(await readFile(new URL(name+'/vercel.json',root),'utf8'))
+    assert.equal(config.buildCommand,'node check-origin.mjs && npm run build')
     assert.deepEqual(config.rewrites,[
-      {source:'/api/v1/:path*',destination:'https://test-only.onrender.com/api/v1/:path*'},
+      {source:'/api/v1/:path*',destination:'https://classora-api.onrender.com/api/v1/:path*'},
       {source:'/(.*)',destination:'/index.html'}
     ])
   }
