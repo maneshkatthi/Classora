@@ -48,6 +48,10 @@ Use Node 24.x on all three. On Render alone set SUPABASE_URL to the HTTPS projec
 
 On both Vercel projects set CLASSORA_API_ORIGIN to the exact Render origin such as `https://classora-example.onrender.com` without a trailing slash. Leave VITE_API_BASE_URL unset. Preserve the checked-in rewrites. Keep previews isolated from writable production services. Never put Supabase secrets into a frontend build.
 
+### Uptime monitoring
+
+After deployment, configure an HTTPS GET monitor for `https://<service>.onrender.com/api/v1/health`. Expect HTTP 200 and JSON with `data.status` equal to `ok`. HEAD also returns 200 without a body. No credentials are required. This endpoint checks only the Express process. It does not test Supabase or the portals.
+
 ## 4. Check staging before sharing links
 
 - From each portal check /api/v1/health returns JSON. Refresh a deep link, verify login, logout, authorization and idempotency headers through the proxy, then repeat after a cold start.

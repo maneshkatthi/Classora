@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {type Auth, type Role, Throttled} from './auth.ts'
 import {Problem, type Services} from './classroom.ts'
 import {classroom} from './routes.ts'
+import {health} from './health.js'
 
 function reply(res:Response, status:number, data:object) {
   const timestamp = new Date(Date.now()+19800000).toISOString().replace('Z','+05:30')
@@ -35,7 +36,7 @@ export function app(auth:Auth, services?:Services) {
   })
   const router = express.Router()
   api.use('/api/v1',router)
-  router.get('/health',(_req,res)=>reply(res,200,{status:'ok'}))
+  router.get('/health',health(reply))
   // Local burst protection supplements provider limits. Never trust arbitrary forwarded IPs.
   const attempts = new Map<string,number>()
   let reset = Date.now()+60000

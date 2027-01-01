@@ -106,7 +106,11 @@ test('disposable PostgreSQL and loopback HTTP',async t=>{
   }
   const login=(email:string,status=200,password='ok')=>call('/auth/login',status,'',JSON.stringify({email,password}))
   await t.test('health, invalid requests, unassigned accounts and sanitized failures',async()=>{
-    await call('/health',200)
+    assert.deepEqual(await call('/health',200),{status:'ok'})
+    const head=await fetch('http://127.0.0.1:'+address.port+'/api/v1/health',{method:'HEAD'})
+    assert.equal(head.status,200)
+    assert.equal(head.headers.get('cache-control'),'no-store')
+    assert.equal(await head.text(),'')
     await call('/auth/login',400,'','{')
     await call('/auth/login',413,'','x'.repeat(8500))
     await login('admin@test',401,'bad')
