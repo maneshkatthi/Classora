@@ -202,11 +202,19 @@ export function startPresentationUpload(params: {
         completed = await studentApi.completeUploadSession(activeSessionId, activeSecret);
         break;
       } catch (error) {
-        if (attempt >= 4 || (error instanceof ApiRequestError && error.code !== 'VERIFICATION_BUSY' && error.status < 500)) throw error;
-        await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** attempt));
+        const busy = error instanceof ApiRequestError && error.code === 'VERIFICATION_BUSY';
+        if (attempt >= (busy ? 6 : 4) || (!busy && error instanceof ApiRequestError && error.status < 500)) throw error;
+        // Spread retries from clients sharing a hotspot. Retry completion only.
+        const delay = Math.min(8000, 1000 * 2 ** attempt) + Math.floor(Math.random() * 500);
+        await new Promise<void>(resolve => {
+          const timer = setTimeout(resolve, delay);
+          interrupt = () => { clearTimeout(timer); resolve(); };
+          if (cancelled) interrupt();
+        });
       }
     }
 
+    if (cancelled) throw new Error('Upload cancelled');
     params.onProgress({
       phase: 'completed',
       percent: 100,

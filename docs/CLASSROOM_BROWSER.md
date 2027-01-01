@@ -1,5 +1,31 @@
 # Browser and representative classroom files
 
+## Shared hotspot simulation follow-up
+
+**Local regression passed after queueing.** Both repeat runs published all ten student presentations and retained the board original. All 11 active files matched their owners and source bytes. Both runs used one loopback IP, peaked at two verification reads, returned zero busy responses and left zero upload grants. The board rendered slides 1, 24 and 48 in both runs.
+
+| Added delay per read | Student UI successes | First slide after Present | From transfer release to test checks |
+|---|---|---|---|
+| 350 ms | 10/10 | 2.68 s | 10.78 s |
+| 4 s | 10/10 | 3.11 s | 28.23 s |
+
+Each backend process allows two active checks and ten FIFO waiters. A duplicate inspection shares the existing check for that authorized file ID. Waiting does not fetch bytes. A full queue or a wait exceeding 20 seconds returns VERIFICATION_BUSY. The student browser retries completion on the same session up to six times for busy responses, with exponential delays capped at eight seconds plus up to half a second of jitter. The retry budget for other transient failures remains four. There is no persistent worker or new service. Restarting the process loses waiting requests. Real deployment proxy timeouts, free-tier performance and Teachmint hotspot behavior remain unverified.
+
+The separate classroom-browser.mjs test returned five consecutive synthetic busy responses. Chrome succeeded on the sixth completion request using one session and one stored file. The same run passed the interrupted transfer and offline PDF resume checks.
+
+### Before the queue
+
+The separate shared-ip.mjs test used all four migrations in disposable PGlite, local Express, simulated Storage and 11 isolated desktop Chrome pages on 127.0.0.1. Ten students submitted distinct copies of the synthetic 48-page signals.pdf (10,745,432 bytes plus 1–10 trailing newlines). The board opened an existing copy through Present. The test held the first TUS responses until all ten transfers had started and slide 1 had rendered, then released them together. It checked nonblank canvases on slides 1, 24 and 48 and compared active file bytes by roll number.
+
+| Added delay per verification read | Student submissions active | VERIFICATION_BUSY responses | First slide after Present | Board slides rendered |
+|---|---|---|---|---|
+| 350 ms | 10/10 | 10 across 6 students | 1.07 s | 3/3 |
+| 4 s | 6/10 | 34 across 8 students | 2.59 s | 3/3 |
+
+Neither run hit the IP reservation limit. Two verifications ran at once. In the slower case four clients each received five busy responses, exhausting the initial attempt and retries after 1, 2, 4 and 8 seconds. All ten student objects reached the simulator but four rows remained started. Active files matched their owners and source bytes. Temporary state was discarded. One run per setting gives diagnostic evidence only. These timings exclude real hotspot contention, device behavior and hosted services.
+
+To repeat from the repository root with the synthetic PDF below, build the student portal with `npm --prefix student-portal run build -- --outDir .release-test`. Run `node --test backend/tests/shared-ip.mjs` for 350 ms. Set LOCAL_VERIFY_MS to 4000 for the stress case. The test requires all ten submissions to succeed and exits nonzero on partial completion.
+
 **Release remains on hold.** The [integration checklist](SUPABASE_CHECKLIST.md) now has 13 completed checks and 10 open or partial checks. The CSV and publication workflow is newly closed. This supplements the [isolated Supabase run](ISOLATED_SUPABASE.md).
 
 ## Scope

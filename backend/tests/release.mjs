@@ -55,8 +55,8 @@ test('signed read lifetime, upload settings, verification size ceiling and bound
   assert.ok(grant.endpoint.endsWith('/storage/v1/upload/resumable/sign'))
   assert.equal(grant.upsert,false)
   assert.equal(grant.object_key,file.id)
-  const checking=Promise.all([storage.inspect(file),storage.inspect(file)])
-  await assert.rejects(storage.inspect(file),/VERIFICATION_BUSY/)
+  const checking=storage.inspect(file)
+  assert.equal(storage.inspect(file),checking)
   await checking
   await assert.rejects(storage.inspect({...file,file_size_bytes:1}),/SIZE_MISMATCH/)
 })

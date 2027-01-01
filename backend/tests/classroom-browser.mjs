@@ -164,10 +164,26 @@ test('Chrome classroom workflows',{timeout:180000},async t=>{
       t.diagnostic('Published '+topic)
     }
     t.diagnostic('CSV import, draft privacy, publication and student download passed')
+    // Force one more busy response than the original completion retry budget.
+    const completions=[]
+    const completePattern='**/api/v1/uploads/sessions/*/complete'
+    await student.route(completePattern,route=>{
+      completions.push(route.request().url())
+      if(completions.length>5)return route.fallback()
+      return route.fulfill({status:429,json:{success:false,error:{code:'VERIFICATION_BUSY'}}})
+    })
     for(const [i,roll] of ['EC105','EC205','EC305'].entries()){
       await choose(roll)
+      const before=data.size
       await student.getByLabel('Upload presentation file').setInputFiles(file(decks[i]))
-      await button(student,'Replace').waitFor()
+      await button(student,'Replace').waitFor({timeout:60000})
+      if(i===0){
+        await student.unroute(completePattern)
+        assert.equal(completions.length,6)
+        assert.equal(new Set(completions).size,1)
+        assert.equal(data.size,before+1)
+        t.diagnostic('Five busy responses recovered on the same upload session with one stored file')
+      }
       assert.equal(Buffer.compare(await download(student,'Download'),await readFile(file(decks[i]))),0)
       await button(student,'Present').click()
       if(i===0){

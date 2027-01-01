@@ -52,6 +52,41 @@ export function verify(format:string, bytes:Buffer) {
   if(!ok) throw new Problem('INVALID_FORMAT')
 }
 
+// Per process. Waiters retain metadata only, never a file buffer or a DB connection.
+function verificationQueue(check:(file:Row)=>Promise<void>){
+  const jobs=new Map<string,Promise<void>>()
+  const waiting:Array<()=>void>=[]
+  let active=0
+  async function run(file:Row){
+    if(active<2) active++
+    else {
+      if(waiting.length>=10) throw new Problem('VERIFICATION_BUSY',429)
+      await new Promise<void>((resolve,reject)=>{
+        const start=()=>{clearTimeout(timer);resolve()}
+        const timer=setTimeout(()=>{
+          waiting.splice(waiting.indexOf(start),1)
+          reject(new Problem('VERIFICATION_BUSY',429))
+        },20000)
+        waiting.push(start)
+      })
+    }
+    try { await check(file) }
+    finally {
+      // Hand the slot directly to the oldest waiter, even after a failed check.
+      const next=waiting.shift()
+      if(next) next()
+      else active--
+    }
+  }
+  return (file:Row)=>{
+    const existing=jobs.get(file.id)
+    if(existing)return existing
+    const job=run(file).finally(()=>jobs.delete(file.id))
+    jobs.set(file.id,job)
+    return job
+  }
+}
+
 export function services(cfg:ReturnType<typeof config>,send:typeof fetch=fetch){
   const headers:Record<string,string>={apikey:cfg.secret,'Content-Type':'application/json'}
   if(cfg.secret.startsWith('eyJ')) headers.Authorization='Bearer '+cfg.secret
@@ -71,7 +106,6 @@ export function services(cfg:ReturnType<typeof config>,send:typeof fetch=fetch){
   const bucket='classora-private', base='/storage/v1/object'
   const path=(id:string)=>bucket+'/'+uuid(id)
   let nextSweep=0
-  let checking=0
   return {
     query,
     async sweep(){
@@ -103,10 +137,7 @@ export function services(cfg:ReturnType<typeof config>,send:typeof fetch=fetch){
       if(typeof signedURL!=='string'||!signedURL.startsWith('/object/sign/')) throw new Error('Invalid storage response')
       return cfg.url+'/storage/v1'+signedURL
     },
-    async inspect(file:Row){
-      if(checking>=2) throw new Problem('VERIFICATION_BUSY',429)
-      checking++
-      try {
+    inspect:verificationQueue(async file=>{
         const res=await send(cfg.url+base+'/authenticated/'+path(file.id),{headers,redirect:'error',signal:AbortSignal.timeout(25000)})
         if(!res.ok) throw new Problem('UPLOAD_INCOMPLETE',409)
         if(Number(res.headers.get('content-length'))!==file.file_size_bytes){
@@ -116,8 +147,7 @@ export function services(cfg:ReturnType<typeof config>,send:typeof fetch=fetch){
         const bytes=Buffer.from(await res.arrayBuffer())
         if(bytes.length!==file.file_size_bytes) throw new Problem('UPLOAD_INCOMPLETE',409)
         verify(file.detected_format,bytes)
-      } finally { checking-- }
-    }
+    })
   }
 }
 export type Services = ReturnType<typeof services>
