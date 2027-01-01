@@ -11,3 +11,9 @@ coverage/
 supabase/.temp/
 supabase/.branches/
 .imp
+
+# Retired plans and machine-specific test notes kept in existing checkouts
+/project-management/
+/docs/LOCAL_TEST_ACTIVITY.md
+/management-portal/A01_ADMIN_DASHBOARD_API_GAPS.md
+/student-portal/FIELD_VALIDATION.md

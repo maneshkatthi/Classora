@@ -1,4 +1,5 @@
 {
+  "ignoreCommand": "git log -1 --format=%s | grep -Fq '[skip vercel]'",
   "buildCommand": "node check-origin.mjs && npm run build",
   "outputDirectory": "dist",
   "rewrites": [

@@ -2,7 +2,7 @@
 
 Migration 004 follow-up passed all 13 reported non-browser results using fresh local Supabase. Concurrent and simulated final-minute retries reused the stored upload grant. See [timing limitations](DURATION_TESTS.md) and [deployment guide](DEPLOY.md).
 
-The [follow-up verification](LOCAL_TEST_ACTIVITY.md#follow-up-verification) passed all 15 reported results on a fresh loopback-only Supabase stack with Linux Chromium. The earlier setup and cleanup notes below describe the original run.
+The earlier follow-up passed all 15 reported results on a fresh loopback-only Supabase stack with Linux Chromium. The setup and cleanup notes below describe the original run.
 
 > [Classroom browser follow-up](CLASSROOM_BROWSER.md) brings the total to 13 of 23 checks completed. 10 remain open. Release remains on hold.
 

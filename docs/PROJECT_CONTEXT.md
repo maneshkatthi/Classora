@@ -4,7 +4,7 @@ Manesh Katthi is building a site for ECE-B at CMR College of Engineering and Tec
 
 ## Starting point
 
-The owner has only the frontend. Earlier architecture notes described a complete application. Treat those notes as design references. No repository, API, migrations, credentials or deployment have been verified in this handoff. Inspect the actual folder first.
+The repository contains two React portals, an Express backend and four Supabase migrations. See the [README](../README.md) for the current setup and the [integration checklist](SUPABASE_CHECKLIST.md) for outstanding validation.
 
 ## Priorities
 
